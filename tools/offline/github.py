@@ -1,4 +1,5 @@
 """GitHub 文件下载：解析、加速节点、文件类选项和文件名。"""
+import os
 import types
 import unittest
 from unittest import mock
@@ -100,7 +101,7 @@ class GithubExtractTest(unittest.TestCase):
         task = types.SimpleNamespace(option=options[3], tag=options[3].tag, live=False, began='',
                                      video=types.SimpleNamespace(platform='GitHub', info=info), out_dir='/dl')
         from app import task_files
-        self.assertEqual(task_files.output_template(task, s, lambda: ''), '/dl/tool-1.0.tar.gz')
+        self.assertEqual(task_files.output_template(task, s, lambda: ''), os.path.join('/dl', 'tool-1.0.tar.gz'))
 
     def test_release_api_sha(self):
         from app.extractors import GithubIE

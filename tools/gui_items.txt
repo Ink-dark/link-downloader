@@ -162,8 +162,6 @@ SettingsPanel	下拉	不使用 ¦ 从浏览器读取 ¦ cookies.txt 文件
 SettingsPanel	下拉	自动（Edge） ¦ Edge ¦ Chrome
 SettingsPanel	按钮	关闭（Esc） ¦ 常规 ¦ 字体 ¦ 下载 ¦ 字幕与弹幕 ¦ 通知 ¦ 网络与登录 ¦ 解析内核 ¦ 谷歌云盘 ¦ 新手帮助 ¦ 关于 ¦ 登录 ¦ 登录 ¦ 登录 ¦ 登录 ¦ 登录 ¦ 登录 ¦ 重新检查 ¦ 登录 ¦ 长效登录 ¦ 网页登录 ¦ 重新扫码 ¦ 退出登录 ¦ 扫码登录 ¦ 重新扫码 ¦ 退出登录 ¦ 登录 ¦ 我的对话… ¦ 退出登录 ¦ 打开文件夹 ¦ 浏览…
 SettingsPanel	文字	B站账号
-SettingsPanel	文字	GitHub 下载加速
-SettingsPanel	文字	GitHub 加速下载服务，提供免费的公益加速节点（感谢）
 SettingsPanel	文字	Instagram
 SettingsPanel	文字	Mega
 SettingsPanel	文字	N云盘
@@ -176,9 +174,7 @@ SettingsPanel	文字	X
 SettingsPanel	文字	YouTube
 SettingsPanel	文字	cookies 文件夹
 SettingsPanel	文字	cookies.txt 文件
-SettingsPanel	文字	github.akams.cn
 SettingsPanel	文字	一般不需要：用上面的「网站登录」就够了
-SettingsPanel	文字	下载 GitHub 的发布附件、源码压缩包、raw 文件时，先测速再从 github.akams.cn 的公益加速节点里…
 SettingsPanel	文字	也可以导入 cookies.txt：用浏览器扩展「Get cookies.txt LOCALLY」在对应网站导出 .tx…
 SettingsPanel	文字	从哪个浏览器读取
 SettingsPanel	文字	代理
@@ -759,12 +755,14 @@ SettingsPanel	按钮	关闭（Esc） ¦ 常规 ¦ 字体 ¦ 下载 ¦ 字幕与�
 SettingsPanel	按钮	关闭（Esc） ¦ 常规 ¦ 字体 ¦ 下载 ¦ 字幕与弹幕 ¦ 通知 ¦ 网络与登录 ¦ 解析内核 ¦ 谷歌云盘 ¦ 新手帮助 ¦ 关于 ¦ 登录 ¦ 登录 ¦ 登录 ¦ 登录 ¦ 登录 ¦ 登录 ¦ 重新检查 ¦ 登录 ¦ 重新扫码 ¦ 退出登录 ¦ 重新扫码 ¦ 退出登录 ¦ 扫码登录 ¦ 重新扫码 ¦ 退出登录 ¦ 登录 ¦ 我的对话… ¦ 退出登录 ¦ 打开文件夹 ¦ 浏览…
 SettingsPanel	文字	B站、X、YouTube、抖音、快手、视频号、百度网盘、夸克网盘、N云盘、Mega、PikPak 的 logo 是各自的…
 SettingsPanel	文字	FFmpeg
+SettingsPanel	文字	GitHub 加速下载服务，提供免费的公益加速节点（感谢）
 SettingsPanel	文字	Hanken Grotesk、Source Serif N
 SettingsPanel	文字	PanDL 网盘下载器
 SettingsPanel	文字	QQ 交流群 N
 SettingsPanel	文字	Qt / PySideN
 SettingsPanel	文字	YouTube 组件（Deno）
 SettingsPanel	文字	YouTube 组件：使用电脑上已有的 node
+SettingsPanel	文字	github.akams.cn
 SettingsPanel	文字	yt-dlp
 SettingsPanel	文字	zxing-cpp
 SettingsPanel	文字	交流与反馈
@@ -819,6 +817,8 @@ SettingsPanel	下拉	兼容优先（H.N，任何播放器都能放） ¦ 体积�
 SettingsPanel	下拉	标题 [清晰度] ¦ 标题 ¦ 标题 [视频ID] ¦ 作者 - 标题
 SettingsPanel	按钮	关闭（Esc） ¦ 常规 ¦ 字体 ¦ 下载 ¦ 字幕与弹幕 ¦ 通知 ¦ 网络与登录 ¦ 解析内核 ¦ 谷歌云盘 ¦ 新手帮助 ¦ 关于 ¦ 打开 ¦ 更改…
 SettingsPanel	文字	<路径>
+SettingsPanel	文字	GitHub 下载加速
+SettingsPanel	文字	下载 GitHub 的发布附件、源码压缩包、raw 文件时，先测速再从 github.akams.cn 的公益加速节点里…
 SettingsPanel	文字	下载视频时另存一张与视频同名的 JPG（也可以在输入框下方的「封面」开关切换）
 SettingsPanel	文字	保存
 SettingsPanel	文字	保存位置
