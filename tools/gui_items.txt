@@ -5,6 +5,8 @@
 MainWindow	按钮	BT 种子
 MainWindow	按钮	B站
 MainWindow	按钮	B站 N
+MainWindow	按钮	GitHub
+MainWindow	按钮	GitHub N
 MainWindow	按钮	Mega
 MainWindow	按钮	N云盘
 MainWindow	按钮	PikPak
@@ -160,6 +162,8 @@ SettingsPanel	下拉	不使用 ¦ 从浏览器读取 ¦ cookies.txt 文件
 SettingsPanel	下拉	自动（Edge） ¦ Edge ¦ Chrome
 SettingsPanel	按钮	关闭（Esc） ¦ 常规 ¦ 字体 ¦ 下载 ¦ 字幕与弹幕 ¦ 通知 ¦ 网络与登录 ¦ 解析内核 ¦ 谷歌云盘 ¦ 新手帮助 ¦ 关于 ¦ 登录 ¦ 登录 ¦ 登录 ¦ 登录 ¦ 登录 ¦ 登录 ¦ 重新检查 ¦ 登录 ¦ 长效登录 ¦ 网页登录 ¦ 重新扫码 ¦ 退出登录 ¦ 扫码登录 ¦ 重新扫码 ¦ 退出登录 ¦ 登录 ¦ 我的对话… ¦ 退出登录 ¦ 打开文件夹 ¦ 浏览…
 SettingsPanel	文字	B站账号
+SettingsPanel	文字	GitHub 下载加速
+SettingsPanel	文字	GitHub 加速下载服务，提供免费的公益加速节点（感谢）
 SettingsPanel	文字	Instagram
 SettingsPanel	文字	Mega
 SettingsPanel	文字	N云盘
@@ -172,7 +176,9 @@ SettingsPanel	文字	X
 SettingsPanel	文字	YouTube
 SettingsPanel	文字	cookies 文件夹
 SettingsPanel	文字	cookies.txt 文件
+SettingsPanel	文字	github.akams.cn
 SettingsPanel	文字	一般不需要：用上面的「网站登录」就够了
+SettingsPanel	文字	下载 GitHub 的发布附件、源码压缩包、raw 文件时，先测速再从 github.akams.cn 的公益加速节点里…
 SettingsPanel	文字	也可以导入 cookies.txt：用浏览器扩展「Get cookies.txt LOCALLY」在对应网站导出 .tx…
 SettingsPanel	文字	从哪个浏览器读取
 SettingsPanel	文字	代理
@@ -859,8 +865,8 @@ QMenu	菜单	重新解析 ¦ 复制链接 ¦ 在浏览器中打开 ¦ 从网页�
 Dialog	按钮	取消 ¦ 删除分区
 Dialog	文字	删除分区「自己的分区」？
 Dialog	文字	里面的记录和文件不会被删除，会回到所属平台的分区。
-QMenu	菜单	B站 ¦ X ¦ YouTube（当前） [灰] ¦ 抖音 ¦ 快手 ¦ 视频号 ¦ 自己的分区 ¦ 新建分区… ¦ 移出分区
-QMenu	菜单	B站（当前） [灰] ¦ X ¦ YouTube ¦ 抖音 ¦ 快手 ¦ 视频号 ¦ 自己的分区 ¦ 新建分区… ¦ 移出分区
+QMenu	菜单	B站 ¦ X ¦ YouTube（当前） [灰] ¦ 抖音 ¦ 快手 ¦ 视频号 ¦ GitHub ¦ 自己的分区 ¦ 新建分区… ¦ 移出分区
+QMenu	菜单	B站（当前） [灰] ¦ X ¦ YouTube ¦ 抖音 ¦ 快手 ¦ 视频号 ¦ GitHub ¦ 自己的分区 ¦ 新建分区… ¦ 移出分区
 QMenu	菜单	打开 [灰] ¦ 打开所在文件夹 [灰] ¦ 详细信息… ¦ 重命名… ¦ 移至分区 ¦ 重新解析 ¦ 复制原链接 ¦ 从历史中删除
 QMenu	菜单	打开 ¦ 打开所在文件夹 ¦ 详细信息… ¦ 重命名… ¦ 移至分区 ¦ 重新解析 ¦ 复制原链接 ¦ 从历史中删除
 QMenu	菜单	新建网盘分区…
@@ -906,7 +912,7 @@ ParseRow	文字	网盘分享 · N 个文件 · 刚刚
 ParseRow	文字	视频 · N 种画质 · 刚刚
 ParseRow	文字	解析过的分享
 ParseRow	文字	解析过的视频
-QMenu	菜单	B站 ¦ X ¦ YouTube ¦ 抖音 ¦ 快手 ¦ 视频号 ¦ 自己的分区（当前） [灰] ¦ 新建分区… ¦ 移出分区
+QMenu	菜单	B站 ¦ X ¦ YouTube ¦ 抖音 ¦ 快手 ¦ 视频号 ¦ GitHub ¦ 自己的分区（当前） [灰] ¦ 新建分区… ¦ 移出分区
 QMenu	菜单	打开 ¦ 打开所在文件夹 ¦ 详细信息… ¦ 重命名… ¦ 移至分区 ¦ 重新解析 ¦ 复制原链接 ¦ 抓取评论… ¦ 从历史中删除
 SideHeader	按钮	新建网盘分区
 SideHeader	按钮	新建视频分区
