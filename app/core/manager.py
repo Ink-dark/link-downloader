@@ -1,6 +1,7 @@
 """电脑版下载队列、进度与收尾。"""
 import copy
 import glob
+import hashlib
 import os
 import re
 import threading
@@ -32,6 +33,15 @@ def _file_size(path):
         return os.path.getsize(path) if path else 0
     except OSError:
         return 0
+
+
+def _sha256(path):
+    """整个文件的 SHA-256（GitHub 发布附件下完后核对，见 GithubIE）"""
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def _sniffed(info):
@@ -793,6 +803,17 @@ class DownloadManager:
             # 显示实际的文件大小：清晰度选项里的大小只是预估，片段任务的预估更是整个视频的
             task.downloaded = task.total = size
         primary = task.burned_path if task.burned_path and os.path.isfile(task.burned_path) else task.filepath
+        sha = getattr(task.option, 'sha256', '')
+        if task.option.kind == 'file' and sha and primary and os.path.isfile(primary):
+            self._transition(task, core.MERGING, stage='核对 SHA-256')
+            self.on_update(task)
+            actual = _sha256(primary)
+            if actual != sha.lower():
+                # 发布页上公布了 SHA-256：对不上说明文件在传输中被改过（加速节点出错时也会这样），不能算下好
+                self._fail_task(task, error='SHA-256 和 GitHub 上公布的不一致：文件可能被加速节点改过。'
+                                            '关掉 设置 → 下载 里的「GitHub 下载加速」再下一次',
+                                error_raw=f'{actual} != {sha}', speed=0, eta=None)
+                return
         task.outputs = [f for path, kind in [(primary, task.option.kind), *task.attachments.items()]
                         if (f := task.files.output(path, kind))]
         self._transition(task, core.EXISTS if exists else core.DONE)

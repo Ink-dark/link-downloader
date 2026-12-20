@@ -554,14 +554,16 @@ object DownloadRepo {
                             mergeNote = "转成 GIF 失败，已存成 MP4 视频（${e.message ?: e.javaClass.simpleName}）"
                         }
                     }
-                    val base = Storage.safeName(r.getString("title")) + " [${r.getString("tag")}]"
+                    // 文件（GitHub 的发布附件）：存下来就叫原来的文件名，不加 [清晰度]
+                    val base = if (task.option.kind == "file") Storage.safeName(r.getString("tag"))
+                               else Storage.safeName(r.getString("title")) + " [${r.getString("tag")}]"
                     val usedChoice = r.getString("choice")
                     val notes = listOfNotNull(
                         r.optString("fallback").takeIf { it.isNotEmpty() }?.let { "$it 下载失败，已自动改为 ${r.getString("tag")}" },
                         r.optString("note").takeIf { it.isNotEmpty() },         // 「服务器上缺了 2 小段视频（约 4 秒），已跳过」
                         mergeNote.takeIf { it.isNotEmpty() })
                     if (notes.isNotEmpty()) withContext(Dispatchers.Main) { task.note = notes.joinToString("；") }
-                    var name = "$base.$ext"
+                    var name = if (ext.isNotEmpty() && base.endsWith(".$ext", ignoreCase = true)) base else "$base.$ext"
                     var danmakuXml: File? = null
 
                     // ---- 弹幕版：把弹幕画进视频；失败就保存原视频，不让用户白等

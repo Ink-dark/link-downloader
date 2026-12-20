@@ -836,6 +836,8 @@ class ResultsPage:
                 continue            # 图文没有「片段」；封面就是第一张图，下载时一起存
             if live and icon == 'scissors':
                 continue
+            if icon == 'scissors' and not any(o.kind == 'video' for o in v.options):
+                continue            # 文件、图片没有片段可剪
             b = IconButton(icon, tip, size=34, icon_size=18)
             if slot:
                 b.clicked.connect(slot)
@@ -1136,11 +1138,11 @@ class ResultsPage:
                 self._apply_preset(row)
 
     # ------------------------------------------------------------ 下载
-    def _download_row(self, token, quiet=False):
+    def _download_row(self, token, quiet=False, option=None):
         row = self.rows.get(token)
         if not row or row.state != 'ok' or row.combo is None:
             return False
-        option = row.combo.currentData()
+        option = option or row.combo.currentData()
         if option is None:
             return False
         # 同一个视频：用「网站 + id」认（不同网站的 id 可能一样）；只下载其中一段的任务不算（整段还是可以下）
@@ -1252,6 +1254,15 @@ class ResultsPage:
     def _download_all(self):
         n = skipped = 0
         for token, row in list(self.rows.items()):
+            # 一个链接里有好几个文件（GitHub 的发布附件、源码包）：全部下载时每个文件一个任务
+            files = [o for o in (row.video.options if row.video else []) if o.kind == 'file']
+            if row.state == 'ok' and len(files) > 1 and len(files) == len(row.video.options):
+                for opt in files:
+                    if self._download_row(token, quiet=True, option=opt):
+                        n += 1
+                    elif any(h['quality'] == opt.tag and h['exists'] for h in row.hist):
+                        skipped += 1
+                continue
             if self._download_row(token, quiet=True):
                 n += 1
             elif row.state == 'ok' and row.combo is not None and row.combo.currentData() is not None and any(

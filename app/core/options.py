@@ -141,6 +141,7 @@ def base_options(settings, logger):
         'extractor_retries': 2,
         'js_runtimes': _js_runtimes(),
         'windowsfilenames': True,
+        'vd_github_accel': bool(getattr(settings, 'github_accel', True)),
     }
     if os.name == 'nt':      # 手机上「没有权限」是真的没权限，等也没用
         opts['file_access_retries'] = len(core._FILE_RETRY_WAIT)

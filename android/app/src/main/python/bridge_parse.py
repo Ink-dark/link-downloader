@@ -67,16 +67,21 @@ def parse(url, probe=True, note=None, playlet=''):
                            explain.explain(url, core.parse_message(msg, raw), raw, s, bridge._login_saved, bridge._print, looked=True))
         if raw_info is None:
             return json.dumps(_failed(why, raw, logger), ensure_ascii=False)
-    if raw_info.get('_type') == 'playlist':
-        # 注意：sanitize_info(…, True) 会删掉 entries，所以播放列表要在清理前处理
-        res = _playlist_result(raw_info, url, s, logger)
-    else:
-        info = core.yt().YoutubeDL.sanitize_info(raw_info, True)
-        if playlet:
-            from app import collection
-            if not collection.apply_playlet(info, json.loads(playlet)):
-                return json.dumps({'error': '作品编号和所选短剧不符，请重新打开短剧选集'}, ensure_ascii=False)
-        res = bridge._video_result(info, url, s, logger, probe)
+    try:
+        if raw_info.get('_type') == 'playlist':
+            # 注意：sanitize_info(…, True) 会删掉 entries，所以播放列表要在清理前处理
+            res = _playlist_result(raw_info, url, s, logger)
+        else:
+            info = core.yt().YoutubeDL.sanitize_info(raw_info, True)
+            if playlet:
+                from app import collection
+                if not collection.apply_playlet(info, json.loads(playlet)):
+                    return json.dumps({'error': '作品编号和所选短剧不符，请重新打开短剧选集'}, ensure_ascii=False)
+            res = bridge._video_result(info, url, s, logger, probe)
+    except Exception as e:  # noqa: BLE001 - 整理结果出错也要给张能看懂的卡片，别把整串异常甩到界面上
+        print(f'整理解析结果出错：{type(e).__name__}: {e}')
+        why = explain.explain(url, f'解析结果整理出错：{type(e).__name__}: {e}', '', s, bridge._login_saved, bridge._print)
+        return json.dumps(_failed(why, '', logger), ensure_ascii=False)
     if 'error' in res:
         res = _failed(explain.explain(url, res['error'], '', s, bridge._login_saved, bridge._print), '', logger)
     return json.dumps(res, ensure_ascii=False)

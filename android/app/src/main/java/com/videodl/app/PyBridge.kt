@@ -201,6 +201,7 @@ object PyBridge {
 
     fun setCodecPref(pref: String) { module.callAttr("set_codec_pref", pref) }
     fun setShowHdr(on: Boolean) { module.callAttr("set_show_hdr", on) }
+    fun setGithubAccel(on: Boolean) { module.callAttr("set_github_accel", on) }
     /** 直链多连接下载：每个文件同时用几条连接（1–32） */
     fun setConnections(n: Int) { module.callAttr("set_connections", n) }
 

@@ -48,6 +48,7 @@ internal class SettingsModel(private val vm: MainViewModel) {
     /** 编码偏好：compat 兼容优先 / quality 体积优先 / best 画质优先 / 指定编码（MainViewModel.CODECS 里的） */
     var codecPref by mutableStateOf("compat")
     var showHdr by mutableStateOf(true)                        // 列出 HDR / 杜比视界版本
+    var githubAccel by mutableStateOf(true)                    // GitHub 文件下载走 akams 公益加速节点
     var connections by mutableStateOf(8)                       // 直链多连接下载：每个文件的连接数
 
     fun changeShowTips(on: Boolean) {
@@ -239,6 +240,13 @@ internal class SettingsModel(private val vm: MainViewModel) {
         vm.prefs.edit().putBoolean("show_hdr", on).apply()
         vm.viewModelScope.launch(Dispatchers.IO) { if (vm.awaitReady()) runCatching { PyBridge.setShowHdr(on) } }
         vm.toast(if (on) "之后解析的视频会列出 HDR / 杜比视界版本" else "之后解析的视频只列出普通（SDR）版本")
+    }
+
+    fun toggleGithubAccel(on: Boolean) {
+        githubAccel = on
+        vm.prefs.edit().putBoolean("github_accel", on).apply()
+        vm.viewModelScope.launch(Dispatchers.IO) { if (vm.awaitReady()) runCatching { PyBridge.setGithubAccel(on) } }
+        vm.toast(if (on) "下载 GitHub 文件时会自动挑最快的加速节点" else "下载 GitHub 文件时只走 GitHub 官方")
     }
 
     fun chooseConnections(n: Int) {

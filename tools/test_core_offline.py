@@ -4,7 +4,8 @@
 """
 import unittest
 
-from offline import comments, tasks, fast, login, errors, media, render, sites, ui, phone, fragments, ffmpeg, packing, updates, boundaries
+from offline import (comments, tasks, fast, login, errors, media, render, sites, ui, phone, fragments, ffmpeg, packing,
+                     updates, boundaries, github)
 
 # 保留原命令的按类名、方法名和 -k 筛选。只登记每个文件自己定义的测试。
 
@@ -17,7 +18,7 @@ def _register(module):
             globals()[name] = cls
 
 
-for module in (comments, tasks, fast, login, errors, media, render, sites, ui, phone, fragments, ffmpeg, packing, updates, boundaries):
+for module in (comments, tasks, fast, login, errors, media, render, sites, ui, phone, fragments, ffmpeg, packing, updates, boundaries, github):
     _register(module)
 
 if __name__ == '__main__':

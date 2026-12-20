@@ -451,6 +451,9 @@ class SettingsPanel(ui.Overlay):
         self._row(lay, '显示 HDR / 杜比视界版本', '打开后，清晰度列表里会多出 HDR、杜比视界版本（任何电脑都能下载；在支持 HDR 的'
                   '屏幕上看颜色更鲜艳，普通屏幕上可能偏灰）。关闭则只列普通版本。输入框下方的「HDR」开关也能切换',
                   self._toggle('show_hdr'))
+        self._row(lay, 'GitHub 下载加速', '下载 GitHub 的发布附件、源码压缩包、raw 文件时，先测速再从 github.akams.cn 的公益'
+                  '加速节点里挑最快的几个，和 GitHub 官方地址一起比，谁快用谁。关掉则只走 GitHub 官方',
+                  self._toggle('github_accel'))
         self._row(lay, '抖音实况图', '图文帖里会动的图（实况），下载时每张另存一段同名的短视频。抖音只在网页版给这一部分，'
                   '所以解析抖音图文时会在后台用 Edge / Chrome 打开一下那个帖子（没有窗口，不用登录），慢 2～5 秒；用不着就关掉',
                   self._toggle('douyin_live'))
@@ -1171,6 +1174,7 @@ class SettingsPanel(ui.Overlay):
         for name, desc in (('yt-dlp', '视频解析核心（Unlicense）'), ('FFmpeg', '音视频合并与转换（GPL）'),
                            ('PanDL 网盘下载器', '网盘解析与下载核心（同一作者的项目，Go 编写，已合并进本软件）'),
                            ('Qt / PySide6', '界面框架（LGPL）'), ('zxing-cpp', '识别二维码（Apache 2.0）'),
+                           ('github.akams.cn', 'GitHub 加速下载服务，提供免费的公益加速节点（感谢）'),
                            ('Hanken Grotesk、Source Serif 4', '界面英文字体，截取拉丁字母后改名 VDSans / VDSerif'
                                                               '（SIL Open Font License 1.1）'),
                            ('各平台 logo', 'B站、X、YouTube、抖音、快手、视频号、百度网盘、夸克网盘、123云盘、Mega、PikPak 的 logo '

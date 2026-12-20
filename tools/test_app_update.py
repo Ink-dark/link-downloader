@@ -18,6 +18,17 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import app_update, fastdl  # noqa: E402
 
+_real_node_hosts = app_update.node_hosts
+
+
+def setUpModule():
+    # 取节点列表和测速要联网：这些单元测试用固定的兜底节点。节点列表自己的测试再单独打补丁。
+    app_update.node_hosts = lambda *args, **kwargs: list(app_update.AKAMS_NODES)
+
+
+def tearDownModule():
+    app_update.node_hosts = _real_node_hosts
+
 NOTES = '''一段开头的话。
 
 ## 更新内容
@@ -44,6 +55,54 @@ def release(body=NOTES, version='9.9.9', digest='sha256:' + 'ab' * 32):
     return {'html_url': 'https://example.invalid/release', 'published_at': '2026-11-10T08:00:00Z', 'body': body,
             'assets': [asset(f'LinkDownloader-{version}-windows.zip', 200), asset(f'LinkDownloader-{version}-windows-setup.exe', 100),
                        asset('LinkDownloader-2.1.1-android.apk', 50), asset('notes.txt', 1)]}
+
+
+class NodeListTest(unittest.TestCase):
+    """节点列表：从接口取、只留能请求的域名、自行测速挑最快的几个，取不到时用兜底节点"""
+    def setUp(self):
+        self.enterContext(mock.patch.object(app_update, 'node_hosts', _real_node_hosts))
+        self.enterContext(mock.patch.object(app_update, '_nodes_cache', [0.0, ()]))
+
+    def test_fetch_nodes(self):
+        body = json.dumps({'data': ['gh.dpik.top', 'GH-PROXY.com', 'bad host', 'ghf.无名氏.top',
+                                    'gh.dpik.top', '']}).encode('utf-8')
+
+        class Response:
+            def read(self, *_args):
+                return body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+        opener = mock.Mock(open=lambda *args, **kwargs: Response())
+        with mock.patch.object(app_update, '_opener', return_value=opener):
+            self.assertEqual(app_update.fetch_nodes(), ['gh.dpik.top', 'gh-proxy.com'])
+
+    def test_rank_nodes(self):
+        speeds = {'a.test': 3.0, 'b.test': 0.0, 'c.test': 2.0, 'd.test': 1.0}
+        with mock.patch.object(app_update, '_opener', return_value=object()), \
+                mock.patch.object(app_update, '_probe_node', side_effect=lambda host, *args: speeds[host]):
+            self.assertEqual(app_update.rank_nodes(['a.test', 'b.test', 'c.test', 'd.test', 'a.test'], keep=2),
+                             ['a.test', 'c.test'])
+
+    def test_node_hosts_uses_list_and_caches(self):
+        calls = []
+
+        def fetch(**kwargs):
+            calls.append(1)
+            return ['a.test', 'b.test']
+        with mock.patch.object(app_update, 'fetch_nodes', side_effect=fetch), \
+                mock.patch.object(app_update, 'rank_nodes', return_value=['b.test']):
+            self.assertEqual(app_update.node_hosts(), ['b.test'])
+            self.assertEqual(app_update.node_hosts(), ['b.test'])
+        self.assertEqual(len(calls), 1)
+
+    def test_node_hosts_fallback(self):
+        with mock.patch.object(app_update, 'fetch_nodes', side_effect=OSError):
+            self.assertEqual(app_update.node_hosts(), list(app_update.AKAMS_NODES))
 
 
 class ParseRelease(unittest.TestCase):
@@ -91,6 +150,39 @@ class ParseRelease(unittest.TestCase):
         self.assertEqual(rel['mirror_zip'], 'https://dl.moyerzhang.com/LinkDownloader-9.9.9-windows.zip')
         rel = app_update.parse_release(release(), 'android', '2.0.0')
         self.assertEqual((rel['mirror'], rel['mirror_zip']), ('https://dl.moyerzhang.com/LinkDownloader-2.1.1-android.apk', ''))
+
+    def test_accelerated_from_akams(self):
+        """GitHub 官方地址 → github.akams.cn 的加速节点地址；免安装版也有"""
+        data = release()
+        base = 'https://github.com/MoyerZhang-Claude/link-downloader/releases/download/v9.9.9/'
+        for item in data['assets']:
+            item['browser_download_url'] = base + item['name']
+        rel = app_update.parse_release(data, 'windows', '2.4.1')
+        self.assertEqual(rel['download'], base + 'LinkDownloader-9.9.9-windows-setup.exe')
+        self.assertEqual(rel['accelerated'], [f'https://{n}/{rel["download"]}' for n in app_update.AKAMS_NODES])
+        self.assertEqual(rel['accelerated_zip'], [f'https://{n}/{base}LinkDownloader-9.9.9-windows.zip'
+                                                  for n in app_update.AKAMS_NODES])
+        self.assertEqual(app_update.accelerated_urls('https://example.invalid/a'), [])
+        self.assertEqual(app_update.accelerated_urls(''), [])
+
+    def test_accelerated_android_and_mirror_links(self):
+        data = release()
+        for item in data['assets']:
+            item['browser_download_url'] = 'https://github.com/MoyerZhang-Claude/link-downloader/releases/download/v2.1.1/' + item['name']
+        rel = app_update.parse_release(data, 'android', '2.0.0')
+        self.assertTrue(rel['accelerated'])
+        self.assertTrue(rel['accelerated'][0].endswith('/LinkDownloader-2.1.1-android.apk'))
+        self.assertEqual(rel['accelerated_zip'], [])
+        self.assertTrue(rel['mirror'].endswith('LinkDownloader-2.1.1-android.apk'))
+
+    def test_source_urls(self):
+        """候选地址：GitHub 官方、加速节点、镜像，去重；mirror=False 时只留官方"""
+        rel = {'download': 'https://github.com/a/b.exe', 'accelerated': ['https://n1/https://github.com/a/b.exe'],
+               'mirror': 'https://dl.example/b.exe'}
+        self.assertEqual(app_update.source_urls(rel), [rel['download'], *rel['accelerated'], rel['mirror']])
+        self.assertEqual(app_update.source_urls(rel, mirror=False), [rel['download']])
+        self.assertEqual(app_update.source_urls(dict(rel, accelerated=[rel['download'], ''])),
+                         [rel['download'], rel['mirror']])
 
     def test_mirror_without_zip(self):
         """这次发布没有免安装版：不编一个打不开的地址"""
@@ -142,9 +234,11 @@ class DownloadInstaller(unittest.TestCase):
         cls.payload = os.urandom(1 << 20)
         cls.connect = threading.Event()         # /stuck：放行之前一直不回答
         cls.rest = threading.Event()            # /half：放行之前只给一半；/slow：每秒 20 KB，直到放行
+        cls.hits = []
 
         class H(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
+                cls.hits.append(self.path)
                 if self.path.startswith('/stuck'):
                     cls.connect.wait(20)
                 self.send_response(200)
@@ -273,6 +367,27 @@ class DownloadInstaller(unittest.TestCase):
             with open(new_got[0], 'rb') as f:
                 self.assertEqual(f.read(), self.payload)
             self.assertEqual(os.listdir(d), [os.path.basename(new_got[0])])
+
+    def test_speed_tests_official_and_accelerated(self):
+        """电脑版也把 GitHub 官方、github.akams.cn 加速节点、镜像放在一起测速，从快的那个下；下完照样核对 sha256"""
+        with tempfile.TemporaryDirectory() as d:
+            rel = self.rel(hashlib.sha256(self.payload).hexdigest())
+            base = f'http://127.0.0.1:{self.srv.server_port}'
+            rel['accelerated'] = [f'{base}/acc/{rel["name"]}']
+            rel['mirror'] = f'{base}/mirror/{rel["name"]}'
+            seen = []
+
+            def rank(urls, headers, urlopen, **kw):
+                seen.extend(urls)
+                return [rel['accelerated'][0], *[u for u in urls if u != rel['accelerated'][0]]]
+
+            type(self).hits.clear()
+            with mock.patch.object(fastdl, 'rank_urls', side_effect=rank):
+                path = app_update.download_installer(rel, d)
+            self.assertEqual(seen, [rel['download'], rel['accelerated'][0], rel['mirror']])
+            self.assertEqual(type(self).hits[-1], f'/acc/{rel["name"]}')
+            with open(path, 'rb') as f:
+                self.assertEqual(f.read(), self.payload)
 
     def test_late_failure_keeps_finished_file(self):
         """镜像已经下好了，旧的那次这时才失败：不能把好的那份删掉。"""
@@ -420,6 +535,13 @@ class DownloadPackage(unittest.TestCase):
         self.ok(app_update.download_package(self.rel(download='http://127.0.0.1:9/' + self.NAME), self.dir.name))
         self.assertGreaterEqual(self.served('/mirror/'), len(self.payload))
 
+    def test_accelerated_source(self):
+        """GitHub 官方连不上时，从 github.akams.cn 的加速节点下载；下完同样核对 sha256"""
+        rel = self.rel(download='http://127.0.0.1:9/' + self.NAME, mirror='',
+                       accelerated=[f'{self.base}/acc/{self.NAME}'])
+        self.ok(app_update.download_package(rel, self.dir.name))
+        self.assertGreaterEqual(self.served('/acc/'), len(self.payload))
+
     def test_slow_github_uses_mirror(self):
         self.slow.add('/signed/')
         t0 = time.monotonic()
@@ -566,9 +688,9 @@ class DownloadPackage(unittest.TestCase):
         self.ok(app_update.download_package(self.rel(mirror=''), self.dir.name))
 
     def test_github_only(self):
-        """上次核对没通过：这次只从 GitHub 下，不碰镜像"""
-        self.ok(app_update.download_package(self.rel(), self.dir.name, mirror=False))
-        self.assertFalse([p for p, _ in self.asked if p.startswith('/mirror/')])
+        """上次核对没通过：这次只从 GitHub 下，不碰加速节点和镜像"""
+        self.ok(app_update.download_package(self.rel(accelerated=[f'{self.base}/acc/{self.NAME}']), self.dir.name, mirror=False))
+        self.assertFalse([p for p, _ in self.asked if p.startswith(('/mirror/', '/acc/'))])
 
     def test_reuses_verified_file(self):
         path = app_update.download_package(self.rel(), self.dir.name)

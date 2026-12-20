@@ -23,7 +23,15 @@ def _move_new(source, dest):
 
 def output_template(task, s, now_name):
     """输出文件名模板（完整路径，yt-dlp 格式）：下载目录 [/平台[/作者]]/文件名模板"""
-    tmpl = FILENAME_TEMPLATES[s.filename_template][1].replace('{quality}', task.tag.replace('%', '%%'))
+    if task.option.kind == 'file':
+        # GitHub 的文件：存下来就叫原来的文件名，不加 [清晰度]
+        tmpl = re.sub(r'[\\/:*?"<>|]+', ' ', task.tag).strip().replace('%', '%%') or 'file'
+        ext = next((f.get('ext') for f in (task.video.info.get('formats') or [])
+                    if f.get('format_id') == task.option.format), '')
+        if not (ext and tmpl.lower().endswith('.' + ext.lower())):
+            tmpl += '.%(ext)s'
+    else:
+        tmpl = FILENAME_TEMPLATES[s.filename_template][1].replace('{quality}', task.tag.replace('%', '%%'))
     if task.live:
         # yt-dlp 会在标题后面加上现在的时间，但是只到分钟，标题太长时还会被截掉，再录一次就和上次的重名：自己加
         tmpl = re.sub(r'%\(title\)(\.\d+s)', lambda m: f'%(vd_title){m.group(1)} {task.began or now_name()}', tmpl)

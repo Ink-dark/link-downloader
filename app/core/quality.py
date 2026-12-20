@@ -14,6 +14,7 @@ class QualityOption:
     convert: str = ''      # 下载后转换成：mp3 / flac / m4a（音频）、gif（X 的动图）
     limit: int = 0         # 存成 GIF 时压到多少字节以内，0 = 不压
     variant: str = ''      # 网站明确标注的 source / preview，不改真实分辨率和格式编号
+    sha256: str = ''       # 网站公布的 SHA-256（GitHub 发布附件）：下完核对
 
     @property
     def preview(self):
@@ -210,10 +211,36 @@ def gallery_summary(info):
     return f'{len(imgs)} 张图片' + (f' · {lives} 段实况' if lives else '')
 
 
+def is_files(info):
+    """一个个文件（GitHub 的发布附件、源码压缩包，见 extractors.GithubIE）"""
+    return bool((info or {}).get('vd_files'))
+
+
+def files_summary(info):
+    """卡片 / 解析记录上的一句话：「3 个文件」"""
+    return f'{len((info or {}).get("vd_files") or [])} 个文件'
+
+
+def file_options(formats):
+    """文件类下载：一个文件一行，文件名就是存下来的名字"""
+    options = []
+    for f in sorted(formats, key=lambda x: (x.get('vd_name') or '').lower()):
+        name = f.get('vd_name') or f.get('format_id') or '文件'
+        size = int(f.get('filesize') or 0)
+        sha = f.get('vd_sha256') or ''
+        stem = (f.get('vd_stem') or name)[:80].strip()
+        label = f'{name} · {fmt_size(size) if size else "大小未知"}' + (f' · SHA {sha[:8]}' if sha else '')
+        options.append(QualityOption(label=label, tag=stem, format=f['format_id'], kind='file', size=size,
+                                     streams=[(f['format_id'], size)], sha256=sha))
+    return options
+
+
 def short_summary(info, options, length=''):
     """卡片 / 解析记录上的一句话：「12:34 · 最高 1080P」「17 张图片」「GIF 动图」。length：时长文字"""
     if is_gallery(info):
         return gallery_summary(info)
+    if is_files(info):
+        return files_summary(info)
     if (info or {}).get('vd_gif'):
         return 'GIF 动图'
     best = next((o.tag for o in options if o.kind == 'video'), '')
@@ -273,6 +300,9 @@ def build_options(info, codec_pref='compat', merge_audio=None, hdr=True):
     if info.get('vd_gif'):
         return gif_options(info)
     formats = info.get('formats') or ([info] if info.get('url') else [])
+    files = [f for f in formats if f.get('vd_file')]
+    if files:
+        return file_options(files)
     duration = info.get('duration')
 
     images = [f for f in formats if f.get('vcodec') == 'none' and f.get('acodec') == 'none'

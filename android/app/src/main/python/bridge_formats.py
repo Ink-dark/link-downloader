@@ -121,7 +121,7 @@ def _usable(info, opt):
     """手机端能处理的选项：不需要 ffmpeg 转换（转 GIF 由 Kotlin 的 GifMaker 做），且两条流都能被系统合并。"""
     if opt.convert:
         return opt.convert in ('gif', 'm4a')
-    if len(opt.streams) == 1:
+    if len(opt.streams) <= 1:      # 直链 / 没细分流的「默认」选项：一条流，或者交给 yt-dlp 自己选
         return True
     fmts = {f.get('format_id'): f for f in info.get('formats') or []}
     v = fmts.get(opt.streams[0][0]) or {}

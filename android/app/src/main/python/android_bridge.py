@@ -143,6 +143,7 @@ def _settings():
     from app.config import Settings
     s = Settings()
     s.codec_preference = 'compat'
+    s.github_accel = _github_accel
     return s
 
 
@@ -155,6 +156,7 @@ def _settings():
 _MUX_VIDEO = {'h264', 'h265', None, 'av1', 'vp9'}
 _media_caps = None
 _show_hdr = True                     # 列出 HDR / 杜比视界版本
+_github_accel = True                 # GitHub 文件下载走 akams 公益加速节点（设置里可以关掉）
 _codec_pref = 'compat'               # 编码偏好：compat 兼容优先 / quality 体积优先 / best 画质优先 / 指定编码 h264…，和电脑版同名
 _CONTAINER = '_vd_container'         # 写在格式信息里：这条视频流合并成 mp4 还是 webm
 _connections = 8                     # 直链多连接下载：每个文件同时用几条连接（设置里改，和电脑版同一个意思）
@@ -180,6 +182,11 @@ def set_page_fetcher(f):
 def set_show_hdr(on):
     global _show_hdr
     _show_hdr = bool(on)
+
+
+def set_github_accel(on):
+    global _github_accel
+    _github_accel = bool(on)
 
 
 def set_connections(n):

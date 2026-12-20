@@ -155,6 +155,12 @@ def fd_class():
             sleep_fn = (self.params.get('retry_sleep_functions') or {}).get('http')
             attempt = 0
             best = fastdl.saved_progress(tmp, state)[0] if os.path.isfile(state) else 0
+            if len(urls) > 1 and info_dict.get('extractor_key') == 'Github':
+                # GitHub：官方地址和加速节点一起测速（和手机版一样），官方明显更快就用官方，谁快用谁
+                try:
+                    urls = fastdl.rank_urls(urls, headers, urlopen, is_cancelled=stopping)
+                except Exception:  # noqa: BLE001 - 测速失败就按原来的顺序
+                    pass
             while True:
                 dl = fastdl.FastDownloader(
                     urls, headers, tmp, urlopen, on_progress=on_progress, is_cancelled=stopping,

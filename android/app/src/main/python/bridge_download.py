@@ -1,4 +1,5 @@
 """排队选择、下载、续传与重试。"""
+import hashlib
 import json
 import os
 import re
@@ -6,6 +7,15 @@ import threading
 import time
 import parse_results as results
 from parse_results import _choice
+
+
+def _sha256(path):
+    """整个文件的 SHA-256（GitHub 发布附件下完后核对）"""
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 # 下到一半停下来的（暂停、流量保护、一直连不上）：临时文件夹 → (在下第几个候选, 跳过了哪几片)。接着下时从这里继续
@@ -131,8 +141,17 @@ def download(key, index, out_dir, callback, want_subs=True, pick=''):
             for f in files:
                 if f.lower().endswith('.mp4'):
                     extractors.fix_mp4_ctts(f)          # X 的文件有一处格式错误，安卓系统整个文件都不认
+        sha = getattr(cand, 'sha256', '')
+        if cand.kind == 'file' and sha and len(files) == 1:
+            callback.say('核对 SHA-256')
+            if _sha256(files[0]) != sha.lower():
+                return json.dumps({'error': 'SHA-256 和 GitHub 上公布的不一致：文件可能被加速节点改过。'
+                                           '到 设置 → 下载 关掉「GitHub 下载加速」再下一次'}, ensure_ascii=False)
         subs = bridge._download_subs(info, cand, out_dir, callback, sum(os.path.getsize(f) for f in files)) if want_subs and cand.kind == 'video' else []
         ext = os.path.splitext(files[0].removesuffix('.part'))[1].lstrip('.') if len(files) == 1 else bridge._merged_ext(info, cand)
+        if cand.kind == 'file':         # .tar.gz 这类两段的扩展名
+            ext = next((f.get('ext') for f in info.get('formats') or []
+                        if f.get('format_id') == cand.format and f.get('ext')), '') or ext
         return json.dumps({'files': files, 'subs': subs, 'title': info.get('title') or info.get('id'),
                            'tag': cand.tag, 'index': options.index(cand), 'choice': _choice(cand),
                            'fallback': opt.tag if cand is not opt else '',
@@ -411,6 +430,9 @@ def _fallback_options(options, opt, limit=2):
     """备选格式：同类型（视频/音频）；同清晰度的其他下载方式优先，其次比它低的清晰度从高到低。"""
     # 预览可能只是一段短片。正片和预览即使分辨率相同或都未知，也不能互换。
     if opt.preview:
+        return []
+    # 文件（GitHub 的发布附件）：别的文件是另一个东西，不能当成「换个方式」重下
+    if opt.kind == 'file':
         return []
     options = [o for o in options if not o.preview]
     same = [o for o in options if o is not opt and o.kind == opt.kind and o.res == opt.res]

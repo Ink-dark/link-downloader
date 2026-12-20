@@ -154,6 +154,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var showHdr by settingsModel::showHdr
         private set
+    var githubAccel by settingsModel::githubAccel
+        private set
     var connections by settingsModel::connections
         private set
     fun changeShowTips(on: Boolean) = settingsModel.changeShowTips(on)
@@ -182,6 +184,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onSaveTreePicked(uri: Uri) = settingsModel.onSaveTreePicked(uri)
     fun toggleSaveHide(on: Boolean) = settingsModel.toggleSaveHide(on)
     fun toggleShowHdr(on: Boolean) = settingsModel.toggleShowHdr(on)
+    fun toggleGithubAccel(on: Boolean) = settingsModel.toggleGithubAccel(on)
     fun chooseConnections(n: Int) = settingsModel.chooseConnections(n)
     fun chooseCodecPref(pref: String) = settingsModel.chooseCodecPref(pref)
     fun chooseDanmakuFps(fps: Int) = settingsModel.chooseDanmakuFps(fps)
@@ -291,6 +294,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         nickname = prefs.getString("nickname", "") ?: ""
         codecPref = prefs.getString("codec_pref", null)?.takeIf { it == "quality" || it == "best" || it in CODECS } ?: "compat"
         showHdr = prefs.getBoolean("show_hdr", true)
+        githubAccel = prefs.getBoolean("github_accel", true)
         connections = prefs.getInt("connections", 8).coerceIn(1, 32)
         autoCoreUpdate = prefs.getBoolean("auto_core_update", true)
         coreChannel = if (prefs.getString("core_channel", "stable") == "nightly") "nightly" else "stable"
@@ -333,6 +337,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 android.os.Process.getStartElapsedRealtime()} ms after process start")
             runCatching { PyBridge.setCodecPref(codecPref) }
             runCatching { PyBridge.setShowHdr(showHdr) }
+            runCatching { PyBridge.setGithubAccel(githubAccel) }
             runCatching { PyBridge.setConnections(connections) }
             DownloadRepo.restore()
             cloud.start()
@@ -966,7 +971,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Telegram 频道：按勾选的文件下载（已经点过下载的不重复）
         tg.shares.filter { it.state == "list" && it.batchIds.isEmpty() && !it.adding && it.picked().isNotEmpty() }
             .forEach { tg.download(it); n++ }
-        items.filter { it.state == "ok" }.forEach { item ->
+        items.filter { it.state == "ok" && it.options.size > 1 && it.options.all { o -> o.kind == "file" } }.forEach { item ->
+            // 一个链接里有好几个文件（GitHub 的发布附件、源码包）：全部下载时每个文件一个任务
+            item.options.forEachIndexed { idx, opt ->
+                val busy = tasks.any { it.card === item.identity && it.option.choice == opt.choice && it.section == null && (it.active || it.status == TaskStatus.DONE) }
+                when {
+                    busy -> {}
+                    item.history.any { it.quality == opt.tag } -> skipped++
+                    else -> if (DownloadRepo.enqueue(item, idx)) n++
+                }
+            }
+        }
+        items.filter { it.state == "ok" && !(it.options.size > 1 && it.options.all { o -> o.kind == "file" }) }.forEach { item ->
             val busy = tasks.any { it.card === item.identity && it.option.choice == item.options[item.selected].choice && it.section == null && (it.active || it.status == TaskStatus.DONE) }
             when {
                 busy -> {}

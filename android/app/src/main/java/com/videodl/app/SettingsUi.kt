@@ -54,6 +54,11 @@ internal fun DownloadOptionRows(vm: MainViewModel) {
                 else "关：只列出普通版本。如果视频只有 HDR 版本，会提示到这里打开", subtitleIsTip = true) {
         Switch(vm.showHdr, { vm.toggleShowHdr(it) })
     }
+    SettingsRow(LineIcons.BrandGithub, "GitHub 下载加速", if (vm.githubAccel)
+                "开：下载 GitHub 的发布附件、源码压缩包时，先测速再从 github.akams.cn 的公益加速节点里挑最快的几个"
+                else "关：只走 GitHub 官方地址；官方打不开时 GitHub 链接会下不了", subtitleIsTip = true) {
+        Switch(vm.githubAccel, { vm.toggleGithubAccel(it) })
+    }
     SettingsRow(LineIcons.Link, "每个文件的连接数", "下载视频时同时用几条连接分段下载：越多一般越快；网络差或经常失败时调小",
         subtitleIsTip = true) {
         Choice(listOf(1 to "1", 4 to "4", 8 to "8", 16 to "16"), vm.connections) { vm.chooseConnections(it) }
@@ -382,7 +387,7 @@ internal fun SettingsScreen(vm: MainViewModel, chooseAvatar: () -> Unit, back: (
                     onClick = { openWeb(ctx, GITHUB_URL) }) {
                     LIcon(LineIcons.External, P.text3, 18.dp)
                 }
-                SettingsRow(LineIcons.Heart, "致谢与开源许可", "yt-dlp、PanDL、FFmpeg、界面字体等", subtitleIsTip = true, divider = false,
+                SettingsRow(LineIcons.Heart, "致谢与开源许可", "yt-dlp、PanDL、FFmpeg、github.akams.cn 等", subtitleIsTip = true, divider = false,
                     onClick = { credits = true }) {
                     LIcon(LineIcons.ChevronRight, P.text3, 18.dp)
                 }
@@ -411,6 +416,7 @@ internal fun SettingsScreen(vm: MainViewModel, chooseAvatar: () -> Unit, back: (
     if (credits) VdAlert(title = "致谢与开源许可",
         text = "· yt-dlp：视频解析核心（Unlicense）\n· PanDL 网盘下载器：网盘解析与下载核心（同一作者，Go 编写，已合并进本软件）\n" +
             "· FFmpeg：音视频处理（电脑版内置，GPL）\n" +
+            "· github.akams.cn：GitHub 加速下载服务，提供免费的公益加速节点（感谢）\n" +
             "· Media3 / Compose / WebKit（AndroidX）、Coil：安卓界面与视频处理（Apache 2.0）\n" +
             "· Chaquopy：在安卓上运行 Python（MIT）\n· ZXing：识别二维码（Apache 2.0）\n· Hanken Grotesk、Source Serif 4：界面英文字体，截取拉丁字母后改名 VDSans / VDSerif（SIL Open Font License 1.1）\n" +
             "· B站、X、YouTube、抖音、快手、视频号、百度网盘、夸克网盘、123云盘、Mega、PikPak 的 logo 是各自的商标，只用来标识对应的分区",

@@ -11,6 +11,7 @@ import re
 import struct
 import threading
 import time
+import urllib.parse
 import zlib
 
 from yt_dlp.extractor.common import InfoExtractor
@@ -1169,7 +1170,229 @@ class WeixinChannelsIE(InfoExtractor):
         return round(float(m.group(1)) * {'': 1, '万': 1e4, '亿': 1e8}[m.group(2)]) if m else None
 
 
-CUSTOM_EXTRACTORS = (DouyinShareIE, DouyinMixIE, KuaishouShareIE, XiaoHongShuNoteIE, BilibiliOpusIE, WeixinChannelsIE)
+# ---------------------------------------------------------------- GitHub 文件加速
+#
+# GitHub 的下载在国内经常很慢、甚至连不上。github.akams.cn 列出的免费公益节点把完整的 GitHub 地址接在后面就能加速，
+# 和软件自身更新用的是同一批节点（见 app_update.accelerated_urls）。每个文件的候选地址都带上加速节点，
+# 下载前由 fastdl.rank_urls 实测挑最快的：谁快用谁，节点都慢时照旧走 GitHub 官方。
+
+_GH_SIZE = {'BYTES': 1, 'BYTE': 1, 'B': 1, 'KB': 1024, 'KIB': 1024, 'MB': 1024 ** 2, 'MIB': 1024 ** 2,
+            'GB': 1024 ** 3, 'GIB': 1024 ** 3, 'TB': 1024 ** 4, 'TIB': 1024 ** 4}
+
+
+def _size_bytes(text):
+    """「1.56 KB」→ 字节数（GitHub 网页上写的文件大小）"""
+    m = re.match(r'([\d.]+)\s*([A-Za-z]+)', text or '')
+    if not m:
+        return None
+    return int(float(m.group(1)) * _GH_SIZE.get(m.group(2).upper(), 1))
+
+
+_GH_CACHE = {}          # (owner, repo, tag) → (记下的时间, 接口返回的发布信息)：同一版本 10 分钟内不再问接口
+
+
+def _sha256_digest(asset):
+    """GitHub 接口给的文件摘要（sha256:xxxx）→ 十六进制；没有就空字符串"""
+    digest = str((asset or {}).get('digest') or '')
+    return digest.split(':', 1)[1].lower() if digest.lower().startswith('sha256:') else ''
+
+
+def _archive_name(repo, rest):
+    """archive/refs/heads/main.zip → 仓库名-分支.zip（下载下来的压缩包叫什么名字）"""
+    tail = urllib.parse.unquote(rest[len('archive/'):]).rstrip('/')
+    if tail.endswith(('.zip', '.tar.gz')):
+        ext = 'tar.gz' if tail.endswith('.tar.gz') else 'zip'
+        base = tail[:-len(ext) - 1].rsplit('/', 1)[-1]
+    else:
+        ext, base = 'zip', tail.rsplit('/', 1)[-1]
+    return f'{repo}-{base or "HEAD"}.{ext}'
+
+
+def _file_ext(name):
+    """文件名的扩展名（认 .tar.gz；没有扩展名的给 bin，不能用 yt-dlp 的 unknown_video）"""
+    low = (name or '').lower()
+    if low.endswith('.tar.gz'):
+        return 'tar.gz'
+    return determine_ext(name, default_ext='bin')
+
+
+class GithubIE(InfoExtractor):
+    """GitHub 上的文件：发布页的全部附件、releases/download 直链、仓库源码压缩包、raw 文件。
+    每个文件一个格式，候选地址里带上 github.akams.cn 的加速节点（下载时自动测速挑选）。"""
+    IE_NAME = 'github'
+    IE_DESC = 'GitHub 文件加速下载'
+    _VALID_URL = r'''(?x)https?://(?:
+        (?:www\.)?github\.com/(?P<owner>[\w.-]+)/(?P<repo>[\w.-]+)
+            (?:/(?P<rest>releases(?:/(?:latest|tag/[^/?#]+|download/[^/?#]+/[^/?#]+))?
+                |archive/[^?#]+|raw/[^?#]+|blob/[^?#]+))?
+        |raw\.githubusercontent\.com/(?P<rown>[\w.-]+)/(?P<rr>[\w.-]+)/(?P<rpath>[^?#]+))
+        /?(?:[?#].*)?$'''
+
+    def _real_extract(self, url):
+        m = self._match_valid_url(url)
+        if m.group('rown'):
+            return self._one(url, m.group('rown'), m.group('rr'), self._last_name(m.group('rpath')))
+        owner, repo = m.group('owner'), m.group('repo')
+        rest = (m.group('rest') or '').strip('/')
+        if rest.startswith('releases/download/') or rest.startswith('raw/'):
+            return self._one(url, owner, repo, self._last_name(rest))
+        if rest.startswith('blob/'):
+            # 文件页（网页）→ 原始文件地址；解析记录里仍用用户粘贴的网页地址
+            return self._one(url.replace('/blob/', '/raw/', 1), owner, repo, self._last_name(rest), page_url=url)
+        if rest.startswith('archive/'):
+            return self._one(url, owner, repo, _archive_name(repo, rest))
+        if rest.startswith('releases'):
+            tag = urllib.parse.unquote(rest.split('/tag/', 1)[1]) if '/tag/' in rest else ''
+            return self._release(url, owner, repo, tag)
+        # 仓库根地址：最新发布的全部附件 + 源码压缩包；还没有发布就只给默认分支的源码包
+        return self._repo(url, owner, repo)
+
+    def _repo(self, url, owner, repo):
+        data = self._release_info(owner, repo, '')
+        tag = (data or {}).get('tag_name') or ''
+        files = self._files_from_assets((data or {}).get('assets') or [])
+        if tag and (not files or len(data.get('assets') or []) >= 30):
+            files = self._release_assets(owner, repo, tag)
+        if not tag:
+            tag = self._latest_tag_page(owner, repo)
+            if tag:
+                files = self._release_assets(owner, repo, tag)
+        if tag:
+            # 有发布版本：这个版本的附件（也可能只有源码）+ 源码压缩包
+            return self._result(url, owner, repo, f'{repo} {tag}', files + self._source_archives(owner, repo, tag))
+        return self._result(url, owner, repo, repo, self._source_archives(owner, repo, ''))
+
+    @staticmethod
+    def _last_name(path):
+        name = urllib.parse.unquote((path or '').split('?', 1)[0].rstrip('/').rsplit('/', 1)[-1])
+        return name or 'file'
+
+    def _one(self, url, owner, repo, name, title=None, page_url=None):
+        # 不为了显示大小额外去请求一次文件（GitHub 打不开时解析会卡住）：大小未知不影响下载
+        return self._result(page_url or url, owner, repo, title or name, [(name, url, None)])
+
+    def _result(self, url, owner, repo, title, files):
+        """files：[(文件名, 地址, 字节数[, SHA-256])]。一个文件一个格式，排好序（重新解析时格式编号不变，能接着下）"""
+        files = sorted(files, key=lambda x: x[0].lower())
+        formats = []
+        for i, item in enumerate(files):
+            name, file_url, size = item[:3]
+            sha = item[3] if len(item) > 3 else ''
+            ext = _file_ext(name)
+            formats.append({
+                'format_id': f'file{i + 1}',
+                'url': file_url,
+                'url_candidates': [file_url, *self._mirrors(file_url)],
+                'ext': ext,
+                'filesize': int_or_none(size),
+                'protocol': 'https',
+                'vd_file': True,
+                'vd_name': name,
+                'vd_stem': name,
+                'vd_sha256': sha or '',
+            })
+        return {
+            'id': f'{owner}/{repo}/{title}',
+            'title': title,
+            'uploader': owner,
+            'formats': formats,
+            'vd_files': [f['vd_name'] for f in formats],
+            'webpage_url': url,
+            'original_url': url,
+        }
+
+    def _mirrors(self, url):
+        """加速节点（设置里关掉了就不给，只走 GitHub 官方）"""
+        if not self.get_param('vd_github_accel', True):
+            return []
+        from .app_update import accelerated_urls
+        return accelerated_urls(url)
+
+    def _release(self, url, owner, repo, tag):
+        if not tag:
+            tag = self._latest(owner, repo)
+        files = self._release_assets(owner, repo, tag)
+        if not files:
+            raise ExtractorError(f'「{owner}/{repo}」的发布 {tag} 里没有可下载的文件', expected=True)
+        return self._result(url, owner, repo, f'{repo} {tag}', files + self._source_archives(owner, repo, tag))
+
+    @staticmethod
+    def _source_archives(owner, repo, tag):
+        """发布页上的「Source code」两项：这个版本的源码压缩包（GitHub 不提供它们的 SHA-256）"""
+        base = (f'https://github.com/{owner}/{repo}/archive/refs/tags/{urllib.parse.quote(tag, safe="")}' if tag
+                else f'https://github.com/{owner}/{repo}/archive/HEAD')
+        name = tag or 'HEAD'
+        return [(f'{repo}-{name}.zip', f'{base}.zip', None),
+                (f'{repo}-{name}.tar.gz', f'{base}.tar.gz', None)]
+
+    def _release_info(self, owner, repo, tag):
+        """发布信息（带每个文件的大小和 SHA-256）。tag 为空 = 最新发布。没登录每小时只有 60 次，同一个版本 10 分钟内不再问"""
+        key = (owner.lower(), repo.lower(), tag)
+        hit = _GH_CACHE.get(key)
+        if hit and time.time() - hit[0] < 600:
+            return hit[1]
+        api = (f'https://api.github.com/repos/{owner}/{repo}/releases/tags/{urllib.parse.quote(tag, safe="")}'
+               if tag else f'https://api.github.com/repos/{owner}/{repo}/releases/latest')
+        data = self._download_json(api, tag or None, '读取文件列表', fatal=False,
+                                   headers={'Accept': 'application/vnd.github+json', 'User-Agent': DESKTOP_UA}) or {}
+        if isinstance(data, dict) and data:
+            if len(_GH_CACHE) > 200:
+                _GH_CACHE.clear()
+            _GH_CACHE[key] = (time.time(), data)
+        return data if isinstance(data, dict) else {}
+
+    @staticmethod
+    def _files_from_assets(assets):
+        return [(a['name'], a['browser_download_url'], a.get('size'), _sha256_digest(a))
+                for a in assets or [] if isinstance(a, dict) and a.get('name') and a.get('browser_download_url')]
+
+    def _latest_tag(self, owner, repo):
+        return self._release_info(owner, repo, '').get('tag_name') or ''
+
+    def _latest_tag_page(self, owner, repo):
+        """接口用不了时（没登录每小时只有 60 次），从发布页上找最新版本号；还没有发布就是空字符串"""
+        page = self._download_webpage(f'https://github.com/{owner}/{repo}/releases/latest', None,
+                                      '查找最新发布', fatal=False) or ''
+        tag = self._search_regex((r'/releases/expanded_assets/([^"?#/]+)', r'/releases/tag/([^"?#/]+)'),
+                                 page, '最新版本号', default=None)
+        return urllib.parse.unquote(tag) if tag else ''
+
+    def _latest(self, owner, repo):
+        tag = self._latest_tag(owner, repo) or self._latest_tag_page(owner, repo)
+        if not tag:
+            raise ExtractorError(f'「{owner}/{repo}」还没有发布版本。可以下载仓库源码压缩包：'
+                                 f'https://github.com/{owner}/{repo}', expected=True)
+        return tag
+
+    def _release_assets(self, owner, repo, tag):
+        """发布页的文件列表：先问接口（带大小和 SHA-256，没登录每小时只有 60 次），不行再读网页（不用登录、没有次数限制）"""
+        data = self._release_info(owner, repo, tag)
+        assets = data.get('assets') or []
+        if len(assets) >= 30:       # 接口只在发布信息里带前 30 个
+            assets = self._download_json(
+                f'https://api.github.com/repos/{owner}/{repo}/releases/tags/{urllib.parse.quote(tag, safe="")}'
+                '/assets?per_page=100',
+                tag, f'读取 {tag} 的文件列表', fatal=False,
+                headers={'Accept': 'application/vnd.github+json', 'User-Agent': DESKTOP_UA}) or assets
+        files = self._files_from_assets(assets)
+        if files:
+            return files
+        fragment = self._download_webpage(
+            f'https://github.com/{owner}/{repo}/releases/expanded_assets/{urllib.parse.quote(tag)}',
+            tag, f'读取 {tag} 的文件列表', fatal=False) or ''
+        files = []
+        for block in fragment.split('Box-row')[1:]:
+            href = self._search_regex(r'href="(/[^"]*/releases/download/[^"]+)"', block, '文件地址', default=None)
+            if not href:
+                continue
+            path = href.replace('&amp;', '&')
+            size = self._search_regex(r'>\s*(\d+(?:\.\d+)?\s*(?:Bytes?|[KMGT]i?B))\s*<', block, '大小', default=None)
+            files.append((self._last_name(path), f'https://github.com{path}', _size_bytes(size)))
+        return files
+
+
+CUSTOM_EXTRACTORS = (DouyinShareIE, DouyinMixIE, KuaishouShareIE, XiaoHongShuNoteIE, BilibiliOpusIE,
+                     WeixinChannelsIE, GithubIE)
 
 
 # 本程序会替换的内核接口。每组一起安装一次；FFmpeg 和 X 各有两个互相依赖的入口。
