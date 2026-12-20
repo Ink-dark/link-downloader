@@ -4,9 +4,9 @@
 - UpdateDialog：点开后的更新窗口。顶部是星芒图标、「链接解析下载器 x.y.z」和一行灰色小字（当前版本 · 发布日期 ·
   安装包大小）；中间是按「新功能 / 改进 / 修复」分组的更新内容（多了在窗口里滚动，不截断）；底部是
   「下载并安装 / 以后再说 / 跳过此版本」、「在 GitHub 查看完整说明」和「用镜像下载」。
-- 应用内更新：点「下载并安装」后在窗口里显示进度，下载 -windows-setup.exe，用 GitHub 给出的 sha256 核对，
-  通过后启动安装程序并退出软件；核对不通过绝不运行。便携版（解压即用的 zip）、从源码运行、
-  GitHub 没给校验值时，按钮是「去下载页」。
+- 应用内更新：点「下载并安装」后在窗口里显示进度，下载 -windows-setup.exe，GitHub 官方和 github.akams.cn
+  加速节点自动测速，用快的那个，再核对 GitHub 给出的 sha256，通过后启动安装程序并退出软件；核对不通过绝不运行。
+  便携版（解压即用的 zip）、从源码运行、GitHub 没给校验值时，按钮是「去下载页」。
 - 用镜像下载：安装版还是在窗口里下载，只是换成镜像的地址（照样核对 GitHub 给的 sha256）；
   免安装版用浏览器打开镜像对应的地址。对应文件没有校验值时，只打开发布说明。
 """
@@ -240,6 +240,12 @@ class UpdateDialog(ui.Dialog):
         row.addWidget(self.mirror_btn)
         self.body.addLayout(row)
         self.mirror_btn.setVisible(bool(self.mirror))
+        self.source_note = QLabel('下载源：GitHub 官方、github.akams.cn 加速节点（感谢）。开始前自动测速，安装包会核对 SHA-256。')
+        self.source_note.setObjectName('dialogSub')
+        self.source_note.setWordWrap(True)
+        self.source_note.setVisible(self.direct)
+        self.body.addSpacing(4)
+        self.body.addWidget(self.source_note)
         # 下载进度（点了「下载并安装」才出现）
         self.progress = QProgressBar()
         self.progress.setRange(0, 1000)
@@ -342,7 +348,7 @@ class UpdateDialog(ui.Dialog):
             QDesktopServices.openUrl(QUrl(self.mirror))
             self._set_status('已经在浏览器里打开镜像的下载地址。新版本刚发布的几分钟里镜像可能还没有，打不开就过一会儿再试，或者点「去下载页」。')
             return
-        self._download(dict(self.rel, download=self.mirror), MIRROR)
+        self._download(dict(self.rel, download=self.mirror, accelerated=[], mirror=''), MIRROR)
 
     def _download(self, rel, where):
         self._busy = True
@@ -351,12 +357,14 @@ class UpdateDialog(ui.Dialog):
         self.scrim_closes = False       # 下载到一半，不小心点到外面不要关
         self.skip_btn.hide()
         self.mirror_btn.hide()
+        self.source_note.hide()
         self.go_btn.setEnabled(False)
         self.go_btn.setText('正在下载…')
         self.later_btn.setText('取消')
         self.progress.setValue(0)
         self.progress.show()
-        self._set_status(f'正在连接{where}…')
+        self._set_status('正在测速，挑选最快的下载源（GitHub 官方 / github.akams.cn）…'
+                         if rel.get('accelerated') else f'正在连接{where}…')
         run, proxy, sig = self._run, self.proxy, self.sig
 
         def work():
@@ -396,6 +404,7 @@ class UpdateDialog(ui.Dialog):
         self.progress.hide()
         self.skip_btn.show()
         self.mirror_btn.setVisible(bool(self.mirror))
+        self.source_note.setVisible(self.direct)
         if error == 'cancel':
             self.go_btn.setText('下载并安装')
             self._set_status('')

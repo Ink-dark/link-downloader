@@ -28,7 +28,7 @@
 | 安卓手机（安卓 10 或更新，近几年的都行；纯血鸿蒙装不了） | `LinkDownloader-x.x.x-android.apk` | 下好以后点开安装。第一次会提示不允许安装未知应用：点「设置」，打开允许，再返回接着装 |
 
 - **升级**：有新版本时软件里会提示，点一下就能下载安装。安装包直接装在旧版上面就行；免安装版解压成一个新的文件夹来用。设置、登录、历史记录都还在。
-- **GitHub 下载慢、下不动**：发布页的更新说明开头有镜像下载地址，软件的更新窗口里也有「用镜像下载」。
+- **GitHub 下载慢、下不动**：软件更新时会自动测速，从 GitHub 官方和 [github.akams.cn](https://github.akams.cn/) 加速节点里挑快的那个，下完核对 SHA-256；更新窗口里也有「用镜像下载」。发布页的更新说明开头还有镜像下载地址。
 
 ## 三步上手
 
@@ -97,6 +97,7 @@
 
 - 这个软件的代码几乎都由 [Claude](https://claude.ai) 编写。图标「星芒落点」和界面风格是向 Claude 致敬的原创设计，不是 Anthropic 的官方作品，本项目与 Anthropic 没有官方关系。
 - 视频解析来自 [yt-dlp](https://github.com/yt-dlp/yt-dlp)，网盘部分来自同一作者的 [PanDL 网盘下载器](https://github.com/MoyerZhang-Claude/cloud-drive-link-parsing)。
+- GitHub 加速下载由 [github.akams.cn](https://github.akams.cn/) 提供免费公益加速节点，感谢它的作者和维护者。软件会自动测速，安装包始终核对 GitHub 给出的 SHA-256。
 - 各平台的 logo 是各自的商标，只用来标识对应的分区。
 
 ## 许可证

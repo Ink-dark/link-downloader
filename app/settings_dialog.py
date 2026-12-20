@@ -1171,6 +1171,7 @@ class SettingsPanel(ui.Overlay):
         for name, desc in (('yt-dlp', '视频解析核心（Unlicense）'), ('FFmpeg', '音视频合并与转换（GPL）'),
                            ('PanDL 网盘下载器', '网盘解析与下载核心（同一作者的项目，Go 编写，已合并进本软件）'),
                            ('Qt / PySide6', '界面框架（LGPL）'), ('zxing-cpp', '识别二维码（Apache 2.0）'),
+                           ('github.akams.cn', 'GitHub 加速下载服务，提供免费的公益加速节点（感谢）'),
                            ('Hanken Grotesk、Source Serif 4', '界面英文字体，截取拉丁字母后改名 VDSans / VDSerif'
                                                               '（SIL Open Font License 1.1）'),
                            ('各平台 logo', 'B站、X、YouTube、抖音、快手、视频号、百度网盘、夸克网盘、123云盘、Mega、PikPak 的 logo '

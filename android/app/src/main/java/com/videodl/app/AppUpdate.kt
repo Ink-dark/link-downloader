@@ -63,10 +63,12 @@ import java.io.File
 import java.security.MessageDigest
 
 /** GitHub 上的新版本。[sections]：分好组的更新内容（新功能 / 改进 / 修复，标题为空 = 没分组的普通列表）；
- *  [mirror]：下载镜像上同一个安装包的地址；[digest]：安装包的 sha256（GitHub 给的，没有就是空）；[raw]：android_bridge.app_check 的原文 */
+ *  [mirror]：下载镜像上同一个安装包的地址；[digest]：安装包的 sha256（GitHub 给的，没有就是空）；
+ *  [accelerated]：github.akams.cn 的加速地址（可以有好几个，下载前自动测速）；[raw]：android_bridge.app_check 的原文 */
 data class AppRelease(val version: String, val page: String, val download: String,
                       val sections: List<Pair<String, List<String>>> = emptyList(), val published: String = "", val size: Long = 0,
-                      val mirror: String = "", val name: String = "", val digest: String = "", val raw: String = "") {
+                      val mirror: String = "", val name: String = "", val digest: String = "",
+                      val accelerated: List<String> = emptyList(), val raw: String = "") {
     /** 能在软件里下载：知道校验值，下完能核对 */
     val direct get() = digest.isNotEmpty() && download.isNotEmpty() && name.endsWith(".apk")
 
@@ -80,8 +82,10 @@ data class AppRelease(val version: String, val page: String, val download: Strin
                     o.optString("title") to List(items?.length() ?: 0) { items!!.getString(it) }
                 }
             }.orEmpty()
+            val acc = r.optJSONArray("accelerated")?.let { a -> List(a.length()) { a.optString(it) } }
+                ?.filter { it.isNotEmpty() }.orEmpty()
             return AppRelease(v, r.optString("page"), r.optString("download"), secs, r.optString("published"), r.optLong("size"),
-                r.optString("mirror"), r.optString("name"), r.optString("digest"), r.toString())
+                r.optString("mirror"), r.optString("name"), r.optString("digest"), acc, r.toString())
         }
     }
 }
@@ -543,7 +547,8 @@ private fun UpdateStatus(rel: AppRelease, phase: AppUpdate.Phase) {
     val u = AppUpdate
     when (phase) {
         AppUpdate.Phase.IDLE -> {
-            Hint(if (rel.direct) "在软件里下载，核对过安装包没有下坏，再交给手机安装。设置、登录、历史记录都还在。"
+            Hint(if (rel.direct) "在软件里下载，GitHub 官方和 github.akams.cn 加速节点自动测速，用快的那个；" +
+                "核对过安装包没有下坏，再交给手机安装。设置、登录、历史记录都还在。"
                  else "GitHub 没有给出这个安装包的校验值，没法核对有没有下坏，请用浏览器下载。")
             BrowserLinks(ctx, rel)
         }
@@ -584,12 +589,14 @@ private fun Buttons(content: @Composable androidx.compose.foundation.layout.Flow
     FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
         itemVerticalAlignment = Alignment.CenterVertically, content = content)
 
-/** 软件里下不成时的退路：打开浏览器去下。两个地址是同一个安装包 */
+/** 软件里下不成时的退路：打开浏览器去下。三个地址是同一个安装包；加速节点由 github.akams.cn 提供 */
 @Composable
 private fun BrowserLinks(ctx: Context, rel: AppRelease) {
     FlowRow(Modifier.padding(top = 4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         Text("用浏览器下载：", fontSize = 13.sp, color = P.text3)
-        for ((name, url) in listOf("GitHub" to rel.download.ifEmpty { rel.page }, "镜像" to rel.mirror)) if (url.isNotEmpty())
+        val links = listOf("GitHub" to rel.download.ifEmpty { rel.page }, "加速" to rel.accelerated.firstOrNull().orEmpty(),
+            "镜像" to rel.mirror)
+        for ((name, url) in links) if (url.isNotEmpty())
             Text(name, fontSize = 13.sp, color = P.accent, modifier = Modifier.clip(RoundedCornerShape(6.dp))
                 .clickable { openDownload(ctx, url) }.padding(horizontal = 8.dp, vertical = 6.dp))
     }
