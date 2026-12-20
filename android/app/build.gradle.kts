@@ -18,7 +18,8 @@ android {
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        applicationId = "com.videodl.app"
+        // 共存测试版：换一个包名，可以和正式版同时安装（数据也各自独立）。正式版仍是 com.videodl.app
+        applicationId = "com.videodl.app.coexist"
         minSdk = 29                 // Android 10+：可以免权限写入「下载」文件夹
         targetSdk = 36
         versionCode = 24

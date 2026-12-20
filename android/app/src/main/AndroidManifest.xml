@@ -32,7 +32,7 @@
 
     <application
         android:name=".LinkApplication"
-        android:label="链接解析下载器"
+        android:label="链接解析下载器共存版"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
